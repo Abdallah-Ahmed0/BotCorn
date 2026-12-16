@@ -136,7 +136,7 @@ The API is available at `http://127.0.0.1:8000/api/v1/`.
 
 ### 📦 Installation
 
-Make sure Python 3.15+ is installed on your machine.
+Make sure Python 3.12+ is installed on your machine.
 
 1. **Clone the repository:**
 
