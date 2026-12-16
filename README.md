@@ -117,16 +117,26 @@ To provide an intuitive and user-friendly interface for exploring movie recommen
 3. Run the dashboard script:
 
    ```bash
-   python dashboard.py
+   python src/main.py
    ```
 4. Open the local URL provided by Gradio in your browser.
 5. Enter a movie description, select a genre, and get personalized movie recommendations instantly.
+
+### FastAPI
+
+Run the API separately from the Gradio dashboard:
+
+```bash
+python -m uvicorn api_main:app --app-dir src --reload
+```
+
+The API is available at `http://127.0.0.1:8000/api/v1/`.
 
 ---
 
 ### 📦 Installation
 
-Make sure Python 3.8+ is installed on your machine.
+Make sure Python 3.15+ is installed on your machine.
 
 1. **Clone the repository:**
 
@@ -156,7 +166,16 @@ botcorn/
 |   |__ posters_scrapping.ipynb
 |   |__ vector_search.ipynb
 |
-├── dashboard.py
+├── src/
+│   ├── main.py
+│   ├── api_main.py
+│   ├── controllers/
+│   │   ├── BaseController.py
+│   │   └── MovieController.py
+│   ├── helpers/
+│   │   └── config.py
+│   └── routes/
+│       └── dashboard.py
 ├── .env
 ├── README.md
 └── requirements.txt
