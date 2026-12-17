@@ -145,10 +145,12 @@ Make sure Python 3.12+ is installed on your machine.
    cd botcorn
    ```
 
-2.**Install the required packages:**
+2. **Create the project virtual environment and install dependencies:**
 
    ```bash
-   pip install -r requirements.txt
+   python -m venv .venv
+   source .venv/bin/activate
+   python -m pip install -r requirements.txt
    ```
 
 ---
