@@ -185,7 +185,7 @@ botcorn/
 
 ---
 ```bash
-git clone https://github.com/Abdallah-Ahmed0/MyBookLlm
+git clone https://github.com/Abdallah-Ahmed0/BotCorn
 cd my_project
 pip install -r requirements.txt
 ```
