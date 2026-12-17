@@ -1,10 +1,9 @@
 import os
+import ast
 
 import pandas as pd
-from langchain_core.documents import Document
-from langchain_chroma import Chroma
-from langchain_text_splitters import CharacterTextSplitter
-from langchain_community.embeddings import HuggingFaceEmbeddings
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
 
 from helpers.config import ALL_GENRES
 from .BaseController import BaseController
@@ -18,22 +17,44 @@ class MovieController(BaseController):
         data_dir = os.path.join(self.project_dir, "data")
 
         self.movies = pd.read_csv(os.path.join(data_dir, "movies_with_posters.csv"))
-        self.movies["large_poster"] = self.movies["poster_url"] + "&fife=w800"
-
-        self.embedding_model = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
-
-        with open(os.path.join(data_dir, "tagged_overview.txt"), "r", encoding="utf-8") as f:
-            text = f.read()
-
-        raw_documents = [Document(page_content=text)]
-        text_splitter = CharacterTextSplitter(chunk_size=0, chunk_overlap=0, separator="\n")
-        documents = text_splitter.split_documents(raw_documents)
-        self.db_movies = Chroma.from_documents(
-            documents=documents,
-            embedding=self.embedding_model
+        self.movies["overview"] = self.movies["overview"].fillna("")
+        self.movies["original_title"] = self.movies["original_title"].fillna("Unknown title")
+        self.movies["poster_url"] = self.movies["poster_url"].fillna("")
+        self.movies["large_poster"] = self.movies["poster_url"].apply(
+            lambda url: url + ("&" if "?" in url else "?") + "w=800"
+            if url else ""
+        )
+        self.movies["genre_names"] = self.movies["genre_names"].apply(
+            self._parse_genres
         )
 
+        search_text = (
+            self.movies["original_title"].fillna("")
+            + " "
+            + self.movies["overview"].fillna("")
+            + " "
+            + self.movies["genre_names"].apply(
+                lambda genres: " ".join(genres)
+            )
+        )
+        self.vectorizer = TfidfVectorizer(
+            stop_words="english",
+            ngram_range=(1, 2),
+            max_features=50000,
+        )
+        self.search_matrix = self.vectorizer.fit_transform(search_text)
+
         self.all_genres = ALL_GENRES
+
+    @staticmethod
+    def _parse_genres(value):
+        if isinstance(value, list):
+            return value
+        try:
+            parsed = ast.literal_eval(str(value))
+            return parsed if isinstance(parsed, list) else []
+        except (ValueError, SyntaxError):
+            return []
 
     def retrieve_semantic_recommendations(
         self,
@@ -42,12 +63,16 @@ class MovieController(BaseController):
         initial_top_k: int = 50,
         final_top_k: int = 24
     ) -> pd.DataFrame:
+        if not query or not query.strip():
+            movie_recs = self.movies.copy()
+        else:
+            query_vector = self.vectorizer.transform([query])
+            scores = cosine_similarity(query_vector, self.search_matrix).ravel()
+            candidate_count = min(initial_top_k, len(self.movies))
+            candidate_indices = scores.argsort()[::-1][:candidate_count]
+            movie_recs = self.movies.iloc[candidate_indices].copy()
 
-        recs = self.db_movies.similarity_search_with_score(query, k=initial_top_k)
-        movie_list = [int(doc.page_content.strip('"').split()[0]) for doc, _ in recs]
-        movie_recs = self.movies[self.movies["id"].isin(movie_list)]
-
-        if genre != "All" and genre in self.all_genres:
+        if genre and genre != "All" and genre in self.all_genres:
             movie_recs = movie_recs[movie_recs["genre_names"].apply(lambda genres: genre in genres)]
 
         return movie_recs.head(final_top_k)
@@ -64,7 +89,9 @@ class MovieController(BaseController):
         for _, row in recommendations.iterrows():
             overview = row["overview"]
             truncated_desc_split = overview.split()
-            truncated_overview = " ".join(truncated_desc_split[:30]) + "..."
+            truncated_overview = " ".join(truncated_desc_split[:30])
+            if len(truncated_desc_split) > 30:
+                truncated_overview += "..."
 
             caption = f"{row['original_title']} : {truncated_overview}"
             results.append((row["large_poster"], caption))

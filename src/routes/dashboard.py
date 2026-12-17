@@ -16,7 +16,7 @@ def recommend_movies(
     return movie_controller.recommend_movies(query, genre)
 
 
-with gr.Blocks(theme=gr.themes.Glass()) as dashboard:
+with gr.Blocks() as dashboard:
     gr.HTML("<h1 style='text-align:center; font-size:48px; margin-top:10px;'>🍿 BotCorn</h1>")
 
     with gr.Row():
